@@ -1,0 +1,174 @@
+/**
+ * Copyright © Mage2Expert. All rights reserved.
+ *
+ * Recent sales popup styles of Mage2Expert_RecentSales (compiled from its Luma LESS).
+ */
+.m2e-rs {
+  --m2e-rs-text: #333333;
+  --m2e-rs-icon: #e02b27;
+  --m2e-rs-bg: #ffffff;
+  align-items: center;
+  background-color: var(--m2e-rs-bg);
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
+  border-radius: 10px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18), 0 1px 3px rgba(0, 0, 0, 0.12);
+  box-sizing: border-box;
+  color: var(--m2e-rs-text);
+  display: flex;
+  font-size: 14px;
+  gap: 12px;
+  line-height: 1.4;
+  max-width: calc(100vw - 32px);
+  min-height: 96px;
+  opacity: 0;
+  padding: 8px 34px 8px 8px;
+  pointer-events: none;
+  position: fixed;
+  transition: opacity 0.35s ease, transform 0.35s ease, visibility 0s linear 0.35s;
+  visibility: hidden;
+  width: 380px;
+  z-index: 899;
+}
+.m2e-rs--bottom_left {
+  bottom: 20px;
+  left: 20px;
+}
+.m2e-rs--bottom_right {
+  bottom: 20px;
+  right: 20px;
+}
+.m2e-rs--top_left {
+  left: 20px;
+  top: 20px;
+}
+.m2e-rs--top_right {
+  right: 20px;
+  top: 20px;
+}
+.m2e-rs--anim-slide.m2e-rs--bottom_left,
+.m2e-rs--anim-slide.m2e-rs--bottom_right {
+  transform: translateY(30px);
+}
+.m2e-rs--anim-slide.m2e-rs--top_left,
+.m2e-rs--anim-slide.m2e-rs--top_right {
+  transform: translateY(-30px);
+}
+.m2e-rs--anim-zoom {
+  transform: scale(0.85);
+}
+.m2e-rs--visible {
+  opacity: 1;
+  pointer-events: auto;
+  transform: none !important;
+  transition: opacity 0.35s ease, transform 0.35s ease, visibility 0s;
+  visibility: visible;
+}
+.m2e-rs--layout-template {
+  padding-right: 84px;
+}
+.m2e-rs--tpl-halloween,
+.m2e-rs--tpl-black_friday,
+.m2e-rs--tpl-new_year,
+.m2e-rs--tpl-design {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+.m2e-rs__image {
+  background: #ffffff;
+  border-radius: 8px;
+  display: block;
+  flex: 0 0 80px;
+  height: 80px;
+  overflow: hidden;
+}
+.m2e-rs__image img {
+  display: block;
+  height: 100%;
+  object-fit: contain;
+  width: 100%;
+}
+.m2e-rs__body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.m2e-rs__message {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.m2e-rs__product {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+}
+.m2e-rs__product:visited,
+.m2e-rs__product:hover,
+.m2e-rs__product:focus,
+.m2e-rs__product:active {
+  color: inherit;
+  text-decoration: underline;
+}
+.m2e-rs__time {
+  align-items: center;
+  align-self: flex-end;
+  display: inline-flex;
+  font-size: 12px;
+  gap: 4px;
+  opacity: 0.85;
+}
+.m2e-rs__time[hidden] {
+  display: none;
+}
+.m2e-rs__icon {
+  fill: var(--m2e-rs-icon);
+  flex: 0 0 auto;
+  height: 14px;
+  width: 14px;
+}
+.m2e-rs__close {
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  box-shadow: none;
+  cursor: pointer;
+  line-height: 0;
+  padding: 4px;
+  position: absolute;
+  right: 6px;
+  top: 6px;
+}
+.m2e-rs__close:hover,
+.m2e-rs__close:focus {
+  background: rgba(0, 0, 0, 0.08);
+  border: 0;
+  box-shadow: none;
+}
+.m2e-rs__close .m2e-rs__icon {
+  height: 18px;
+  width: 18px;
+}
+@media (max-width: 767px) {
+.m2e-rs {
+    left: 10px;
+    max-width: none;
+    right: 10px;
+    width: auto;
+  }
+.m2e-rs--bottom_left,
+  .m2e-rs--bottom_right {
+    bottom: 10px;
+  }
+.m2e-rs--top_left,
+  .m2e-rs--top_right {
+    top: 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+.m2e-rs {
+    transform: none !important;
+    transition: none;
+  }
+}

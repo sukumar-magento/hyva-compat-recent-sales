@@ -1,0 +1,279 @@
+<?php
+/**
+ * Copyright © Mage2Expert. All rights reserved.
+ */
+
+/**
+ * Hyvä version of the recent sales popup: the RequireJS widget (js/recent-sales.js) as plain JavaScript.
+ *
+ * @var \Magento\Framework\View\Element\Template $block
+ * @var \Magento\Framework\Escaper $escaper
+ * @var \Hyva\Theme\ViewModel\HyvaCsp $hyvaCsp
+ * @var \Mage2Expert\RecentSales\ViewModel\Popup $viewModel
+ */
+$viewModel = $block->getData('view_model');
+if (!$viewModel->isEnabled()) {
+    return;
+}
+$labels = [
+    'seconds' => __('a few seconds ago'),
+    'minute' => __('1 minute ago'),
+    'minutes' => __('%1 minutes ago'),
+    'hour' => __('1 hour ago'),
+    'hours' => __('%1 hours ago'),
+    'day' => __('1 day ago'),
+    'days' => __('%1 days ago'),
+    'month' => __('1 month ago'),
+    'months' => __('%1 months ago'),
+    'close' => __('Close'),
+];
+$labels = array_map('strval', $labels);
+$jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
+?>
+<script>
+    (() => {
+        'use strict';
+
+        const config = <?= /* @noEscape */ $viewModel->getWidgetConfig() ?>;
+        const t = <?= /* @noEscape */ json_encode($labels, $jsonFlags) ?>;
+        const SVG_NS = 'http://www.w3.org/2000/svg';
+        const CLOSE_ICON = 'M6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12 19 6.4 17.6 5 12 10.6z';
+        const CHECK_ICON = 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-1.6 14.2-4-4 1.4-1.4 2.6 2.6 5.8-5.8 1.4 1.4z';
+
+        // Same wording as Mage2Expert\RecentSales\Model\TimeAgo
+        const timeAgo = (timestamp) => {
+            const seconds = Math.max(0, Math.floor(Date.now() / 1000) - timestamp);
+            let count;
+
+            if (seconds < 60) {
+                return t.seconds;
+            }
+            if (seconds < 3600) {
+                count = Math.floor(seconds / 60);
+                return count === 1 ? t.minute : t.minutes.replace('%1', count);
+            }
+            if (seconds < 86400) {
+                count = Math.floor(seconds / 3600);
+                return count === 1 ? t.hour : t.hours.replace('%1', count);
+            }
+            if (seconds < 2592000) {
+                count = Math.floor(seconds / 86400);
+                return count === 1 ? t.day : t.days.replace('%1', count);
+            }
+            count = Math.floor(seconds / 2592000);
+
+            return count === 1 ? t.month : t.months.replace('%1', count);
+        };
+
+        const icon = (path, className) => {
+            const svg = document.createElementNS(SVG_NS, 'svg');
+            const shape = document.createElementNS(SVG_NS, 'path');
+            svg.setAttribute('viewBox', '0 0 24 24');
+            svg.setAttribute('aria-hidden', 'true');
+            svg.setAttribute('focusable', 'false');
+            svg.setAttribute('class', className);
+            shape.setAttribute('d', path);
+            svg.appendChild(shape);
+
+            return svg;
+        };
+
+        const isClosed = (key) => {
+            try {
+                return window.sessionStorage.getItem(key) === '1';
+            } catch (e) {
+                return false;
+            }
+        };
+
+        const start = () => {
+            let items = [];
+            let index = 0;
+            let timer = null;
+            let hovering = false;
+            let stopped = false;
+            let popup, image, imageLink, message, time, timeText;
+
+            if (config.closeEnabled && isClosed(config.storageKey)) {
+                return;
+            }
+            if (!config.showOnMobile && window.matchMedia && window.matchMedia('(max-width: 767px)').matches) {
+                return;
+            }
+
+            const itemTime = (item) => item.timestamp ? timeAgo(item.timestamp) : item.timeAgo || '';
+
+            // Fills the message from the popup text, linking the product name to its page
+            const renderMessage = (item) => {
+                const values = {
+                    'customer_name': item.customerName,
+                    'city': item.city,
+                    'country_name': item.country,
+                    'location': item.location,
+                    'time_ago': itemTime(item)
+                };
+                const parts = String(config.text).split(/{{\s*([a-z_]+)\s*}}/);
+
+                message.textContent = '';
+                parts.forEach((part, i) => {
+                    if (i % 2 === 0) {
+                        message.appendChild(document.createTextNode(part));
+                    } else if (part === 'product_name') {
+                        const link = document.createElement('a');
+                        link.className = 'm2e-rs__product';
+                        link.href = item.productUrl;
+                        link.textContent = item.productName;
+                        message.appendChild(link);
+                    } else {
+                        message.appendChild(document.createTextNode(
+                            Object.prototype.hasOwnProperty.call(values, part) ? values[part] || '' : '{{' + part + '}}'
+                        ));
+                    }
+                });
+            };
+
+            const schedule = (callback, seconds) => {
+                window.clearTimeout(timer);
+                timer = window.setTimeout(callback, seconds * 1000);
+            };
+
+            const hide = () => {
+                popup.classList.remove('m2e-rs--visible');
+                popup.setAttribute('aria-hidden', 'true');
+            };
+
+            // Shows the notification at the current index
+            const show = () => {
+                const item = items[index];
+                const when = itemTime(item);
+
+                renderMessage(item);
+                imageLink.href = item.productUrl;
+                image.src = item.productImage;
+                image.alt = item.productName;
+                timeText.textContent = when;
+                time.hidden = !config.showTime || !when;
+
+                popup.classList.add('m2e-rs--visible');
+                popup.setAttribute('aria-hidden', 'false');
+                if (!hovering) {
+                    schedule(next, config.displayDuration);
+                }
+            };
+
+            // Hides the current notification and queues the next one
+            const next = () => {
+                hide();
+                index++;
+                if (index >= items.length) {
+                    if (!config.loop) {
+                        stopped = true;
+                        return;
+                    }
+                    index = 0;
+                }
+                schedule(show, config.frequency);
+            };
+
+            // Builds the popup element once
+            const build = () => {
+                const design = config.design || {};
+                const body = document.createElement('div');
+
+                popup = document.createElement('div');
+                popup.className = [
+                    'm2e-rs',
+                    'm2e-rs--' + config.position,
+                    'm2e-rs--anim-' + config.animation,
+                    'm2e-rs--layout-' + design.layout,
+                    design.template ? 'm2e-rs--tpl-' + design.template : ''
+                ].join(' ');
+                popup.setAttribute('role', 'status');
+                popup.setAttribute('aria-live', 'polite');
+                popup.setAttribute('aria-hidden', 'true');
+                popup.style.setProperty('--m2e-rs-text', design.textColor);
+                popup.style.setProperty('--m2e-rs-icon', design.iconColor);
+                popup.style.setProperty('--m2e-rs-bg', design.backgroundColor);
+                if (design.backgroundImage) {
+                    popup.style.backgroundImage = 'url("' + String(design.backgroundImage).replace(/"/g, '%22') + '")';
+                }
+
+                imageLink = document.createElement('a');
+                imageLink.className = 'm2e-rs__image';
+                imageLink.tabIndex = -1;
+                image = document.createElement('img');
+                image.alt = '';
+                image.width = 80;
+                image.height = 80;
+                imageLink.appendChild(image);
+
+                body.className = 'm2e-rs__body';
+                message = document.createElement('p');
+                message.className = 'm2e-rs__message';
+                body.appendChild(message);
+
+                time = document.createElement('span');
+                time.className = 'm2e-rs__time';
+                time.appendChild(icon(CHECK_ICON, 'm2e-rs__icon'));
+                timeText = document.createElement('span');
+                time.appendChild(timeText);
+                body.appendChild(time);
+
+                popup.appendChild(imageLink);
+                popup.appendChild(body);
+
+                if (config.closeEnabled) {
+                    const close = document.createElement('button');
+                    close.type = 'button';
+                    close.className = 'm2e-rs__close';
+                    close.setAttribute('aria-label', t.close);
+                    close.title = t.close;
+                    close.appendChild(icon(CLOSE_ICON, 'm2e-rs__icon'));
+                    close.addEventListener('click', () => {
+                        stopped = true;
+                        window.clearTimeout(timer);
+                        hide();
+                        try {
+                            window.sessionStorage.setItem(config.storageKey, '1');
+                        } catch (e) {
+                            // Storage blocked: the popup stays closed for this page view only.
+                        }
+                    });
+                    popup.appendChild(close);
+                }
+
+                popup.addEventListener('mouseenter', () => {
+                    hovering = true;
+                    window.clearTimeout(timer);
+                });
+                popup.addEventListener('mouseleave', () => {
+                    hovering = false;
+                    if (!stopped && popup.classList.contains('m2e-rs--visible')) {
+                        schedule(next, 2);
+                    }
+                });
+
+                document.body.appendChild(popup);
+            };
+
+            fetch(config.url, {
+                headers: {'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json'},
+                credentials: 'same-origin'
+            }).then((response) => response.ok ? response.json() : null).then((response) => {
+                items = response && Array.isArray(response.items) ? response.items : [];
+                if (!items.length) {
+                    return;
+                }
+                build();
+                schedule(show, config.firstDelay);
+            }).catch(() => {});
+        };
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', start, {once: true});
+        } else {
+            start();
+        }
+    })();
+</script>
+<?php $hyvaCsp->registerInlineScript() ?>
